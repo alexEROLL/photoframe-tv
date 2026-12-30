@@ -1,10 +1,13 @@
 package app.photoframe.tv;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.View;
 import android.view.WindowManager;
+import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -14,6 +17,7 @@ abstract class QrActivity extends Activity {
     LinearLayout root;
     TextView info, status;
     ImageView code;
+    private Button start;
 
     abstract String title();
 
@@ -36,7 +40,24 @@ abstract class QrActivity extends Activity {
         status = Ui.text(this, "", 20, 0xFFFFC56B);
         status.setGravity(Gravity.CENTER);
         root.addView(status);
+        start = Ui.button(this, "Начать показ", () -> {
+            startActivity(new Intent(this, SlideshowActivity.class));
+            finish();
+        });
+        start.setGravity(Gravity.CENTER);
+        start.getLayoutParams().width = Ui.dp(this, 300);
+        start.setVisibility(View.GONE);
+        root.addView(start);
         setContentView(root);
+    }
+
+    /** Offers the next step once at least one photo has arrived. */
+    void offerStart() {
+        runOnUiThread(() -> {
+            if (start.getVisibility() == View.VISIBLE) return;
+            start.setVisibility(View.VISIBLE);
+            start.requestFocus();
+        });
     }
 
     void status(String s) { runOnUiThread(() -> status.setText(s)); }

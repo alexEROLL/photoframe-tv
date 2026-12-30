@@ -83,7 +83,7 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             new AlertDialog.Builder(this).setTitle("Откройте настройки вручную")
                     .setMessage("Настройки → Настройки устройства → Заставка → Фоторамка.\n\nЕсли такого пункта нет, выполните через ADB:\n"
-                            + "settings put secure screensaver_components " + getPackageName() + "/.PhotoDream")
+                            + "settings put secure screensaver_components " + getPackageName() + "/" + PhotoDream.class.getName())
                     .setPositiveButton("Понятно", null).show();
         }
     }

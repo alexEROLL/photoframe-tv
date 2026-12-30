@@ -24,6 +24,7 @@ public class ScreensTest extends BaseTest {
         q.info.setText("Наведите камеру телефона на код. Телефон должен быть в той же сети Wi‑Fi.\nhttp://192.168.1.20:40123/abcdefgh");
         Ui.qr(q.code, "http://192.168.1.20:40123/abcdefgh");
         q.status.setText("Получено: 12\nНе удалось прочитать: 1");
+        q.offerStart();
         shot(q.findViewById(android.R.id.content), "upload");
     }
 }

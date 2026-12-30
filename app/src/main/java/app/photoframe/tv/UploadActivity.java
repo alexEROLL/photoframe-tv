@@ -16,8 +16,10 @@ public class UploadActivity extends QrActivity {
         String ip = address();
         if (ip == null) { status("Телевизор не подключён к домашней сети."); return; }
         try {
-            server = new UploadServer(new PhotoStore(this), (ok, bad) ->
-                    status("Получено: " + ok + (bad > 0 ? "\nНе удалось прочитать: " + bad : "")));
+            server = new UploadServer(new PhotoStore(this), (ok, bad) -> {
+                status("Получено: " + ok + (bad > 0 ? "\nНе удалось прочитать: " + bad : ""));
+                if (ok > 0) offerStart();
+            });
             String url = "http://" + ip + ":" + server.port() + "/" + server.key;
             info.setText("Наведите камеру телефона на код. Телефон должен быть в той же сети Wi‑Fi.\n" + url);
             Ui.qr(code, url);

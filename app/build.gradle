@@ -8,11 +8,11 @@ android {
     namespace "app.photoframe.tv"
     compileSdk 35
     defaultConfig {
-        applicationId "app.photoframe.tv"
+        applicationId "app.photoframe.tv65"
         minSdk 28
         targetSdk 34
-        versionCode 1
-        versionName "1.0"
+        versionCode 2
+        versionName "1.1"
     }
     signingConfigs {
         release {

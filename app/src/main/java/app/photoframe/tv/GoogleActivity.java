@@ -131,6 +131,7 @@ public class GoogleActivity extends QrActivity {
         if (failed.get() > 0) s += "\nНе загрузилось: " + failed.get() + ". Выберите их ещё раз.";
         if (videos > 0) s += "\nВидео пропущены: " + videos;
         status(s);
+        if (done.get() > 0) offerStart();
     }
 
     private static boolean fetch(PickerApi api, PickerApi.Item it, PhotoStore store) {
