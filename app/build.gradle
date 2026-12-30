@@ -1,0 +1,47 @@
+plugins { id "com.android.application" }
+
+def ks = new Properties()
+def ksFile = rootProject.file("keystore.properties")
+if (ksFile.exists()) ksFile.withInputStream { ks.load(it) }
+
+android {
+    namespace "app.photoframe.tv"
+    compileSdk 35
+    defaultConfig {
+        applicationId "app.photoframe.tv"
+        minSdk 28
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+    signingConfigs {
+        release {
+            if (ksFile.exists()) {
+                storeFile rootProject.file(ks.storeFile)
+                storePassword ks.storePassword
+                keyAlias ks.keyAlias
+                keyPassword ks.keyPassword
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt")
+            signingConfig signingConfigs.release
+        }
+    }
+    compileOptions { sourceCompatibility 17; targetCompatibility 17 }
+    testOptions {
+        unitTests.includeAndroidResources = true
+        unitTests.all { maxParallelForks = 4 }
+    }
+}
+dependencies {
+    implementation "com.google.android.gms:play-services-auth:21.4.0"
+    implementation "com.google.zxing:core:3.5.3"
+    testImplementation "junit:junit:4.13.2"
+    testImplementation "com.squareup.okhttp3:mockwebserver:4.12.0"
+    testImplementation "org.robolectric:robolectric:4.14.1"
+}
