@@ -3,6 +3,9 @@ package app.photoframe.tv;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.LinkAddress;
+import android.net.LinkProperties;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -11,6 +14,7 @@ import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import java.net.Inet4Address;
 
 /** Shared screen: title, QR code, status line. */
 abstract class QrActivity extends Activity {
@@ -61,4 +65,13 @@ abstract class QrActivity extends Activity {
     }
 
     void status(String s) { runOnUiThread(() -> status.setText(s)); }
+
+    /** The TV address on the home network, or null when offline. */
+    String address() {
+        ConnectivityManager cm = getSystemService(ConnectivityManager.class);
+        LinkProperties lp = cm.getLinkProperties(cm.getActiveNetwork());
+        if (lp != null) for (LinkAddress a : lp.getLinkAddresses())
+            if (a.getAddress() instanceof Inet4Address) return a.getAddress().getHostAddress();
+        return null;
+    }
 }

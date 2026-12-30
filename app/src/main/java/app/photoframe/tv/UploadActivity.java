@@ -1,10 +1,6 @@
 package app.photoframe.tv;
 
-import android.net.ConnectivityManager;
-import android.net.LinkAddress;
-import android.net.LinkProperties;
 import android.os.Bundle;
-import java.net.Inet4Address;
 
 public class UploadActivity extends QrActivity {
     private UploadServer server;
@@ -25,14 +21,6 @@ public class UploadActivity extends QrActivity {
             Ui.qr(code, url);
             status("Ждём фотографии…");
         } catch (Exception e) { status("Ошибка: " + e.getMessage()); }
-    }
-
-    private String address() {
-        ConnectivityManager cm = getSystemService(ConnectivityManager.class);
-        LinkProperties lp = cm.getLinkProperties(cm.getActiveNetwork());
-        if (lp != null) for (LinkAddress a : lp.getLinkAddresses())
-            if (a.getAddress() instanceof Inet4Address) return a.getAddress().getHostAddress();
-        return null;
     }
 
     @Override protected void onDestroy() {

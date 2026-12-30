@@ -12,7 +12,7 @@
 
 ## Откуда берутся фото
 - **С телефона по Wi‑Fi:** отсканируйте QR-код на экране и выберите снимки.
-- **Из Google Фото:** нужен OAuth-клиент типа Android в Google Cloud (пакет `app.photoframe.tv65`, SHA-1 вашего ключа подписи) и включённый Google Photos Picker API.
+- **Из Google Фото:** отсканируйте QR-код, войдите в Google на телефоне и отметьте снимки. Нужны включённый Google Photos Picker API и OAuth-клиент типа Web application с redirect URI `https://alexeroll.github.io/photoframe-tv/`. Его Client ID вписывается в `docs/index.html`.
 
 ## Заставка
 Кнопка «Сделать заставкой телевизора» открывает системные настройки. Если там нет «Фоторамки», выполните через ADB:

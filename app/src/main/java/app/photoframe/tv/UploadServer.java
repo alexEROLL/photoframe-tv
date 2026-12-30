@@ -1,69 +1,31 @@
 package app.photoframe.tv;
 
-import java.io.BufferedInputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.math.BigInteger;
-import java.net.ServerSocket;
-import java.net.Socket;
-import java.nio.charset.StandardCharsets;
-import java.security.DigestInputStream;
 import java.security.MessageDigest;
-import java.security.SecureRandom;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
-/** Receives photos from a phone on the home network. Runs only while its screen is open. */
-final class UploadServer {
+/** Receives photos picked on a phone. */
+final class UploadServer extends LanServer {
     interface Listener { void changed(int received, int failed); }
-    private static final long MAX_BODY = 80L << 20;
 
-    /** Unguessable path: only someone who sees the QR code can upload. */
-    final String key = new BigInteger(80, new SecureRandom()).toString(36);
-    private final ServerSocket socket;
-    private final ExecutorService pool = Executors.newFixedThreadPool(4);
     private final PhotoStore store;
     private final Listener listener;
     private int received, failed;
 
     UploadServer(PhotoStore store, Listener listener) throws IOException {
+        super(80L << 20);
         this.store = store;
         this.listener = listener;
-        socket = new ServerSocket(0);
-        new Thread(this::accept).start();
+        start();
     }
 
-    int port() { return socket.getLocalPort(); }
+    @Override String page() { return PAGE; }
 
-    void close() {
-        try { socket.close(); } catch (IOException ignored) { }
-        pool.shutdownNow();
-    }
-
-    private void accept() {
-        while (!socket.isClosed()) {
-            try {
-                Socket s = socket.accept();
-                pool.execute(() -> { try (Socket c = s) { c.setSoTimeout(30000); handle(c); } catch (Exception ignored) { } });
-            } catch (Exception e) { if (socket.isClosed()) return; }
-        }
-    }
-
-    private void handle(Socket s) throws Exception {
-        InputStream in = new BufferedInputStream(s.getInputStream());
-        OutputStream out = s.getOutputStream();
-        String[] req = line(in).split(" ");
-        long length = -1;
-        for (String h; !(h = line(in)).isEmpty(); )
-            if (h.toLowerCase().startsWith("content-length:")) length = Long.parseLong(h.substring(15).trim());
-        if (req.length < 2 || !req[1].equals("/" + key)) { reply(out, "404 Not Found", "Not found"); return; }
-        if (req[0].equals("GET")) { reply(out, "200 OK", PAGE); return; }
-        if (!req[0].equals("POST") || length <= 0 || length > MAX_BODY) { reply(out, "400 Bad Request", "Bad request"); return; }
-
+    @Override void post(InputStream in, long length, OutputStream out) throws Exception {
         File tmp = null;
         try {
             store.requireSpace();
@@ -92,23 +54,6 @@ final class UploadServer {
     private synchronized void count(boolean ok) {
         if (ok) received++; else failed++;
         listener.changed(received, failed);
-    }
-
-    private static String line(InputStream in) throws IOException {
-        StringBuilder b = new StringBuilder();
-        for (int c; (c = in.read()) != '\n'; ) {
-            if (c < 0 || b.length() > 8192) throw new IOException("Bad request");
-            if (c != '\r') b.append((char) c);
-        }
-        return b.toString();
-    }
-
-    private static void reply(OutputStream out, String status, String body) throws IOException {
-        byte[] b = body.getBytes(StandardCharsets.UTF_8);
-        out.write(("HTTP/1.1 " + status + "\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " + b.length
-                + "\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
-        out.write(b);
-        out.flush();
     }
 
     private static final String PAGE = "<!DOCTYPE html><html lang=ru><meta charset=utf-8>"

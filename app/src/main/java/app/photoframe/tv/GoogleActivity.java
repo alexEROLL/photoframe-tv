@@ -1,166 +1,68 @@
 package app.photoframe.tv;
 
-import android.accounts.Account;
-import android.app.Activity;
-import android.content.Intent;
 import android.os.Bundle;
-import com.google.android.gms.auth.GoogleAuthUtil;
-import com.google.android.gms.auth.UserRecoverableAuthException;
-import com.google.android.gms.auth.api.identity.AuthorizationRequest;
-import com.google.android.gms.auth.api.identity.AuthorizationResult;
-import com.google.android.gms.auth.api.identity.Identity;
-import com.google.android.gms.auth.api.identity.ClearTokenRequest;
-import com.google.android.gms.auth.api.signin.GoogleSignIn;
-import com.google.android.gms.auth.api.signin.GoogleSignInClient;
-import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
-import com.google.android.gms.common.api.ApiException;
-import com.google.android.gms.common.api.Scope;
-import com.google.android.gms.tasks.Tasks;
+import android.view.View;
+import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** Signs in with the TV's Google account, shows the picker QR code, downloads what was chosen. */
+/** One QR code: the phone signs in to Google, hands the TV a token, then opens the photo picker. */
 public class GoogleActivity extends QrActivity {
-    private static final int CONSENT = 1, CLASSIC = 2, RECOVER = 3;
-    private String firstError = "";
-    private Account account;
+    /** Google only returns sign-ins to public https pages, so a static page (docs/) relays them to the TV. */
+    static final String SIGN_IN = "https://alexeroll.github.io/photoframe-tv/";
     private volatile boolean closed;
-    private boolean retried;
+    private boolean downloading;
     private Thread worker;
+    private TokenServer server;
 
     @Override String title() { return "Google Фото"; }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        authorize();
-    }
-
-    private void authorize() {
-        status("Подключаемся к аккаунту Google…");
-        AuthorizationRequest req = AuthorizationRequest.builder()
-                .setRequestedScopes(Collections.singletonList(new Scope(PickerApi.SCOPE))).build();
-        Identity.getAuthorizationClient(this).authorize(req)
-                .addOnSuccessListener(this::authorized)
-                .addOnFailureListener(e -> authFailed(e));
-    }
-
-    private void authorized(AuthorizationResult r) {
-        if (closed) return;
-        if (r.hasResolution()) {
-            try {
-                startIntentSenderForResult(r.getPendingIntent().getIntentSender(), CONSENT, null, 0, 0, 0);
-            } catch (Exception e) { authFailed(e); }
-        } else if (r.getAccessToken() == null) {
-            status("Google не выдал доступ. Попробуйте ещё раз.");
-        } else {
-            String token = r.getAccessToken();
-            worker = new Thread(() -> run(token));
-            worker.start();
-        }
-    }
-
-    @Override protected void onActivityResult(int code, int result, Intent data) {
-        super.onActivityResult(code, result, data);
-        if (code == CONSENT) {
-            try {
-                // Parsed even when cancelled: that is where Google puts the real reason.
-                authorized(Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data));
-            } catch (Exception e) { authFailed(e); }
-        } else if (code == CLASSIC) {
-            try {
-                account = GoogleSignIn.getSignedInAccountFromIntent(data).getResult(ApiException.class).getAccount();
-                fetchToken();
-            } catch (Exception e) { bothFailed(e); }
-        } else if (code == RECOVER) {
-            if (result == Activity.RESULT_OK) fetchToken();
-            else bothFailed(new Exception("доступ к фото не разрешён"));
-        }
-    }
-
-    /** Some TVs close the newer consent window at once, so the older sign-in screen is tried next. */
-    private void authFailed(Exception e) {
-        if (closed) return;
-        if (!firstError.isEmpty()) { bothFailed(e); return; }
-        firstError = describe(e);
-        status("Пробуем другой способ входа…");
-        GoogleSignInOptions options = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-                .requestEmail().requestScopes(new Scope(PickerApi.SCOPE)).build();
-        GoogleSignInClient client = GoogleSignIn.getClient(this, options);
-        client.signOut().addOnCompleteListener(t -> {
-            if (closed) return;
-            try { startActivityForResult(client.getSignInIntent(), CLASSIC); }
-            catch (Exception x) { bothFailed(x); }
-        });
-    }
-
-    private void fetchToken() {
-        status("Получаем доступ к Google Фото…");
-        worker = new Thread(() -> {
-            try {
-                String token = GoogleAuthUtil.getToken(this, account, "oauth2:" + PickerApi.SCOPE);
-                run(token);
-            } catch (UserRecoverableAuthException e) {
-                runOnUiThread(() -> {
-                    if (closed) return;
-                    if (e.getIntent() == null) bothFailed(e);
-                    else startActivityForResult(e.getIntent(), RECOVER);
-                });
-            } catch (Exception e) { bothFailed(e); }
-        });
-        worker.start();
-    }
-
-    private void bothFailed(Exception e) {
-        status("Не удалось войти в Google.\nСпособ 1: " + firstError + "\nСпособ 2: " + describe(e)
-                + "\nПришлите фото этого экрана.");
-    }
-
-    private static String describe(Exception e) {
-        if (e instanceof ApiException) {
-            int c = ((ApiException) e).getStatusCode();
-            String hint = c == 10 ? " (ключ в Google Cloud не найден или ещё не заработал)"
-                    : c == 7 ? " (нет связи с Google)"
-                    : c == 16 || c == 12501 ? " (вход отменён или закрыт Google)" : "";
-            return "код " + c + hint + ", " + e.getMessage();
-        }
-        return e.getClass().getSimpleName() + ", " + e.getMessage();
-    }
-
-    private void run(String token) {
-        PickerApi api = new PickerApi("https://photospicker.googleapis.com", token);
+        String ip = address();
+        if (ip == null) { status("Телевизор не подключён к домашней сети."); return; }
         try {
-            PickerApi.Session s;
-            try { s = api.create(); }
-            catch (PickerApi.HttpError e) {
-                if (e.code != 401 || retried) throw e;
-                // Play Services can hand out a cached token that has already expired.
-                retried = true;
-                Tasks.await(Identity.getAuthorizationClient(this)
-                        .clearToken(ClearTokenRequest.builder().setToken(token).build()));
-                runOnUiThread(() -> { if (!closed) authorize(); });
-                return;
-            }
-            final String uri = s.uri;
-            runOnUiThread(() -> {
-                info.setText("Наведите камеру телефона на код, отметьте фотографии и нажмите «Готово».\n"
-                        + "На телефоне должен быть тот же аккаунт Google.");
-                Ui.qr(code, uri);
-            });
-            status("Ждём ваш выбор…");
+            server = new TokenServer(this::begin);
+            info.setText("Наведите камеру телефона на код, войдите в Google и отметьте фотографии.\n"
+                    + "Телефон должен быть в той же сети Wi‑Fi.");
+            Ui.qr(code, SIGN_IN + "#" + ip + ":" + server.port() + "/" + server.key);
+            status("Ждём вход с телефона…");
+        } catch (IOException e) { status("Ошибка: " + e.getMessage()); }
+    }
+
+    /** Called on a server thread. A repeated scan replaces the earlier picking session. */
+    private synchronized String begin(String token) throws Exception {
+        if (closed || downloading) throw new IOException("телевизор уже загружает фотографии");
+        status("Вход выполнен. Открываем Google Фото на телефоне…");
+        PickerApi api = new PickerApi("https://photospicker.googleapis.com", token);
+        PickerApi.Session s;
+        try { s = api.create(); }
+        catch (Exception e) { status("Ошибка: " + e.getMessage()); throw e; }
+        if (worker != null) worker.interrupt();
+        worker = new Thread(() -> await(api, s));
+        worker.start();
+        return s.uri;
+    }
+
+    private void await(PickerApi api, PickerApi.Session s) {
+        try {
+            status("Отметьте фотографии на телефоне и нажмите «Готово»…");
             int failures = 0;
-            while (!closed && !s.ready) {
+            while (!s.ready) {
                 Thread.sleep(s.pollMs);
                 try { s = api.get(s.id); failures = 0; }
                 catch (PickerApi.HttpError e) { throw e; }
-                catch (java.io.IOException e) { if (++failures > 10) throw e; }
+                catch (IOException e) { if (++failures > 10) throw e; }
             }
-            if (closed) return;
-            runOnUiThread(() -> { code.setVisibility(android.view.View.GONE); info.setText("Не выключайте телевизор до конца загрузки."); });
+            synchronized (this) {
+                if (closed || Thread.interrupted()) return;
+                downloading = true;
+            }
+            runOnUiThread(() -> { code.setVisibility(View.GONE); info.setText("Не выключайте телевизор до конца загрузки."); });
             download(api, s.id);
             try { api.delete(s.id); } catch (Exception ignored) { }
         } catch (InterruptedException ignored) {
@@ -208,6 +110,7 @@ public class GoogleActivity extends QrActivity {
 
     @Override protected void onDestroy() {
         closed = true;
+        if (server != null) server.close();
         if (worker != null) worker.interrupt();
         super.onDestroy();
     }
