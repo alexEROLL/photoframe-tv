@@ -18,7 +18,7 @@ import org.robolectric.shadows.ShadowLooper;
 
 public class UploadTest extends BaseTest {
     @Test public void uploadFromPhone() throws Exception {
-        UploadServer s = new UploadServer(store, (a, b) -> { });
+        UploadServer s = new UploadServer("k3y", store, (a, b) -> { });
         String u = "http://127.0.0.1:" + s.port() + "/";
         HttpURLConnection g = (HttpURLConnection) new URL(u + s.key).openConnection(Proxy.NO_PROXY);
         assertEquals(200, g.getResponseCode());
@@ -32,7 +32,7 @@ public class UploadTest extends BaseTest {
         Bitmap saved = BitmapFactory.decodeFile(store.list().get(0).getPath());
         assertEquals(1728, saved.getWidth());
         assertEquals(1296, saved.getHeight());
-        assertEquals("no temp files left", 1, new File(RuntimeEnvironment.getApplication().getFilesDir(), "photos").list().length);
+        assertEquals("no temp files left", 1, store.list().get(0).getParentFile().list().length);
         s.close();
     }
 }

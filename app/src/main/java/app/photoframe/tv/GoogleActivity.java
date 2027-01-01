@@ -2,7 +2,10 @@ package app.photoframe.tv;
 
 import android.os.Bundle;
 import android.view.View;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -23,12 +26,13 @@ public class GoogleActivity extends QrActivity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (group == null) { finish(); return; }
         String ip = address();
         if (ip == null) { status("Телевизор не подключён к домашней сети."); return; }
         try {
-            server = new TokenServer(this::begin);
+            server = new TokenServer(new Prefs(this).lanKey(), this::begin);
             info.setText("Наведите камеру телефона на код, войдите в Google и отметьте фотографии.\n"
-                    + "Телефон должен быть в той же сети Wi‑Fi.");
+                    + "Если уже сканировали его раньше, просто откройте сохранённую страницу на телефоне. Нужен тот же Wi‑Fi.");
             Ui.qr(code, SIGN_IN + "#" + ip + ":" + server.port() + "/" + server.key);
             status("Ждём вход с телефона…");
         } catch (IOException e) { status("Ошибка: " + e.getMessage()); }
@@ -70,7 +74,7 @@ public class GoogleActivity extends QrActivity {
     }
 
     private void download(PickerApi api, String session) throws Exception {
-        PhotoStore store = new PhotoStore(this);
+        PhotoStore store = library.store(group.id);
         AtomicInteger done = new AtomicInteger(), failed = new AtomicInteger();
         ExecutorService pool = Executors.newFixedThreadPool(4);
         int videos = 0;
@@ -83,7 +87,7 @@ public class GoogleActivity extends QrActivity {
                 List<Future<?>> jobs = new ArrayList<>();
                 for (PickerApi.Item it : p.photos) jobs.add(pool.submit(() -> {
                     if (closed) return;
-                    if (!store.fileFor(it.id).exists() && !fetch(api, it, store)) { failed.incrementAndGet(); return; }
+                    if (!store.fileFor(it.id).exists() && !fetch(api, it, store, library)) { failed.incrementAndGet(); return; }
                     status("Загружено: " + done.incrementAndGet());
                 }));
                 for (Future<?> j : jobs) j.get();
@@ -98,9 +102,14 @@ public class GoogleActivity extends QrActivity {
         if (done.get() > 0) offerStart();
     }
 
-    private static boolean fetch(PickerApi api, PickerApi.Item it, PhotoStore store) {
+    private static boolean fetch(PickerApi api, PickerApi.Item it, PhotoStore store, Library library) {
         for (int i = 0; i < 3; i++) {
-            try { api.download(it, store); return true; }
+            try {
+                File target = store.fileFor(it.id), copy = library.existing(target.getName());
+                if (copy == null) api.download(it, store);
+                else try (InputStream in = new FileInputStream(copy)) { store.save(in, target); }
+                return true;
+            }
             catch (Exception e) {
                 try { Thread.sleep(1000L << i); } catch (InterruptedException x) { return false; }
             }

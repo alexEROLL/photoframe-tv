@@ -20,8 +20,9 @@ import org.robolectric.shadows.ShadowLooper;
 @Config(sdk = 29, qualifiers = "ru-w960dp-h540dp-land-television-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public abstract class BaseTest {
+    Library library;
     PhotoStore store;
-    @Before public void setUp() { store = new PhotoStore(RuntimeEnvironment.getApplication()); store.clear(); }
+    @Before public void setUp() { library = new Library(RuntimeEnvironment.getApplication()); store = library.store(library.create("Тест").id); }
 
     static byte[] jpeg(int w, int h, int color) {
         Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);

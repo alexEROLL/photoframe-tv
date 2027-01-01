@@ -10,8 +10,8 @@ final class TokenServer extends LanServer {
     interface Handler { String pickerFor(String token) throws Exception; }
     private final Handler handler;
 
-    TokenServer(Handler handler) throws IOException {
-        super(8192);
+    TokenServer(String key, Handler handler) throws IOException {
+        super(key, 47800, 8192);
         this.handler = handler;
         start();
     }

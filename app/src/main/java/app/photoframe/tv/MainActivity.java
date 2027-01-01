@@ -10,17 +10,19 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import java.util.List;
 
 public class MainActivity extends Activity {
     private Prefs prefs;
-    private PhotoStore store;
+    private Library library;
     private TextView count;
-    private Button interval, shuffle, motion, clock, crop;
+    private Button groups, interval, shuffle, motion, clock, crop;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = new Prefs(this);
-        store = new PhotoStore(this);
+        library = new Library(this);
+        library.tidy();
         LinearLayout root = Ui.column(this);
         root.addView(Ui.text(this, "Фоторамка", 30, Color.WHITE));
         count = Ui.text(this, "", 17, 0xFFB8C2CF);
@@ -39,10 +41,10 @@ public class MainActivity extends Activity {
         left.addView(Ui.text(this, "Фотографии", 15, 0xFFFFC56B));
         Button start = Ui.button(this, "Начать показ", () -> open(SlideshowActivity.class));
         left.addView(start);
-        left.addView(Ui.button(this, "Добавить из Google Фото", () -> open(GoogleActivity.class)));
-        left.addView(Ui.button(this, "Добавить с телефона по Wi‑Fi", () -> open(UploadActivity.class)));
+        left.addView(Ui.button(this, "Добавить из Google Фото", () -> add(GoogleActivity.class)));
+        left.addView(Ui.button(this, "Добавить с телефона по Wi‑Fi", () -> add(UploadActivity.class)));
+        left.addView(groups = Ui.button(this, "", () -> open(GroupsActivity.class)));
         left.addView(Ui.button(this, "Сделать заставкой телевизора", this::screensaver));
-        left.addView(Ui.button(this, "Удалить все фотографии", this::confirmClear));
 
         right.addView(Ui.text(this, "Настройки показа", 15, 0xFFFFC56B));
         right.addView(interval = Ui.button(this, "", () -> { prefs.nextInterval(); refresh(); }));
@@ -61,7 +63,11 @@ public class MainActivity extends Activity {
     @Override protected void onResume() { super.onResume(); refresh(); }
 
     private void refresh() {
-        count.setText("Фотографий на телевизоре: " + store.count());
+        List<Library.Group> all = library.groups();
+        int on = 0;
+        for (Library.Group g : all) if (g.on) on++;
+        count.setText("Фотографий в показе: " + library.active().size());
+        groups.setText(all.isEmpty() ? "Группы" : "Группы: показываем " + on + " из " + all.size());
         interval.setText("Время показа: " + prefs.intervalLabel());
         shuffle.setText("Порядок: " + (prefs.shuffle() ? "случайный" : "по очереди"));
         motion.setText("Плавное движение: " + (prefs.motion() ? "да" : "нет"));
@@ -71,10 +77,8 @@ public class MainActivity extends Activity {
 
     private void open(Class<?> c) { startActivity(new Intent(this, c)); }
 
-    private void confirmClear() {
-        new AlertDialog.Builder(this).setMessage("Удалить все фотографии с телевизора? В Google Фото они останутся.")
-                .setPositiveButton("Удалить", (d, w) -> { store.clear(); refresh(); })
-                .setNegativeButton("Отмена", null).show();
+    private void add(Class<?> c) {
+        GroupDialogs.choose(this, library, g -> startActivity(new Intent(this, c).putExtra("group", g.id)));
     }
 
     private void screensaver() {

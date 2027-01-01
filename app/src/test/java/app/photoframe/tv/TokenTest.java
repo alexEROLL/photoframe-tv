@@ -9,7 +9,7 @@ import org.junit.Test;
 public class TokenTest extends BaseTest {
     @Test public void phoneHandsOverToken() throws Exception {
         AtomicReference<String> got = new AtomicReference<>();
-        TokenServer s = new TokenServer(t -> { got.set(t); if (t.equals("bad")) throw new Exception("no"); return "https://photos.google.com/x"; });
+        TokenServer s = new TokenServer(new Prefs(org.robolectric.RuntimeEnvironment.getApplication()).lanKey(), t -> { got.set(t); if (t.equals("bad")) throw new Exception("no"); return "https://photos.google.com/x"; });
         String u = "http://127.0.0.1:" + s.port() + "/";
         assertEquals(200, post(u + s.key, "ya29.a0-B_c".getBytes()));
         assertEquals("ya29.a0-B_c", got.get());

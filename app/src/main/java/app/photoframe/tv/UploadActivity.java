@@ -9,10 +9,11 @@ public class UploadActivity extends QrActivity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (group == null) { finish(); return; }
         String ip = address();
         if (ip == null) { status("Телевизор не подключён к домашней сети."); return; }
         try {
-            server = new UploadServer(new PhotoStore(this), (ok, bad) -> {
+            server = new UploadServer(new Prefs(this).lanKey(), library.store(group.id), (ok, bad) -> {
                 status("Получено: " + ok + (bad > 0 ? "\nНе удалось прочитать: " + bad : ""));
                 if (ok > 0) offerStart();
             });

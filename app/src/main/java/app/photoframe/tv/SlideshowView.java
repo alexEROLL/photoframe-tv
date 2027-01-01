@@ -30,7 +30,7 @@ final class SlideshowView extends View {
     }
 
     private final Prefs prefs;
-    private final PhotoStore store;
+    private final Library library;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -47,7 +47,7 @@ final class SlideshowView extends View {
     SlideshowView(Context c) {
         super(c);
         prefs = new Prefs(c);
-        store = new PhotoStore(c);
+        library = new Library(c);
         interval = prefs.interval() * 1000L;
         motion = prefs.motion();
         clock = prefs.clock();
@@ -90,7 +90,7 @@ final class SlideshowView extends View {
         loader.execute(() -> {
             Slide s = null;
             // A damaged file is skipped, at most one full round.
-            int attempts = Math.max(1, store.count());
+            int attempts = Math.max(1, library.active().size());
             for (int i = 0; i < attempts && s == null; i++) {
                 File f = pick(dir);
                 if (f == null) break;
@@ -107,7 +107,7 @@ final class SlideshowView extends View {
         if (index < 0) index = Math.max(0, queue.size() - 1);
         if (index >= queue.size()) {
             File last = queue.isEmpty() ? null : queue.get(queue.size() - 1);
-            queue = store.list();
+            queue = library.active();
             if (prefs.shuffle()) {
                 Collections.shuffle(queue);
                 if (queue.size() > 1 && queue.get(0).equals(last)) Collections.swap(queue, 0, queue.size() - 1);
@@ -153,7 +153,7 @@ final class SlideshowView extends View {
             if (empty) {
                 text.setTextAlign(Paint.Align.CENTER);
                 text.setTextSize(getHeight() / 24f);
-                c.drawText("Фотографий пока нет. Добавьте их в приложении «Фоторамка».", getWidth() / 2f, getHeight() / 2f, text);
+                c.drawText("Нет фото для показа. Добавьте их или включите группу в «Фоторамке».", getWidth() / 2f, getHeight() / 2f, text);
             }
             return;
         }

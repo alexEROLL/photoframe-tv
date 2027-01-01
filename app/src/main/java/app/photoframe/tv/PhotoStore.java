@@ -1,6 +1,5 @@
 package app.photoframe.tv;
 
-import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.ImageDecoder;
 import java.io.File;
@@ -11,17 +10,20 @@ import java.io.OutputStream;
 import java.math.BigInteger;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
-/** Photos live in private app storage, so the slideshow never depends on the network. */
+/** One folder of photos in private app storage, so the slideshow never depends on the network. */
 final class PhotoStore {
     /** 20% above the 1080p UI surface: leaves room for the slow zoom. */
     static final int MAX_W = 2304, MAX_H = 1296;
     private static final long KEEP_FREE = 500L << 20;
     private final File dir;
 
-    PhotoStore(Context c) {
-        dir = new File(c.getFilesDir(), "photos");
+    PhotoStore(File dir) {
+        this.dir = dir;
         dir.mkdirs();
     }
 
@@ -29,16 +31,18 @@ final class PhotoStore {
         List<File> out = new ArrayList<>();
         File[] all = dir.listFiles();
         if (all != null) for (File f : all) if (f.getName().endsWith(".jpg")) out.add(f);
-        out.sort((a, b) -> Long.compare(a.lastModified(), b.lastModified()));
+        sort(out);
         return out;
     }
 
-    int count() { return list().size(); }
-
-    void clear() {
-        File[] all = dir.listFiles();
-        if (all != null) for (File f : all) f.delete();
+    /** Oldest first. Times are read once: a file changing mid-sort would break the comparison. */
+    static void sort(List<File> files) {
+        Map<File, Long> time = new HashMap<>();
+        for (File f : files) time.put(f, f.lastModified());
+        files.sort(Comparator.comparing(time::get));
     }
+
+    int count() { return list().size(); }
 
     File fileFor(String id) { return new File(dir, sha1(id.getBytes()) + ".jpg"); }
 

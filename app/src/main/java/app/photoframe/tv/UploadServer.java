@@ -16,8 +16,8 @@ final class UploadServer extends LanServer {
     private final Listener listener;
     private int received, failed;
 
-    UploadServer(PhotoStore store, Listener listener) throws IOException {
-        super(80L << 20);
+    UploadServer(String key, PhotoStore store, Listener listener) throws IOException {
+        super(key, 47801, 80L << 20);
         this.store = store;
         this.listener = listener;
         start();

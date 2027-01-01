@@ -4,23 +4,35 @@ import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.math.BigInteger;
+import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
-import java.security.SecureRandom;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** Tiny HTTP server for a phone on the home network. Runs only while its screen is open. */
 abstract class LanServer {
     /** Unguessable path: only someone who sees the QR code can talk to the TV. */
-    final String key = new BigInteger(80, new SecureRandom()).toString(36);
-    private final ServerSocket socket = new ServerSocket(0);
+    final String key;
+    private final ServerSocket socket;
     private final ExecutorService pool = Executors.newFixedThreadPool(4);
     private final long maxBody;
 
-    LanServer(long maxBody) throws IOException { this.maxBody = maxBody; }
+    /** Uses the preferred port, or any free one when it is taken. */
+    LanServer(String key, int preferredPort, long maxBody) throws IOException {
+        this.key = key;
+        this.maxBody = maxBody;
+        ServerSocket s = new ServerSocket();
+        try {
+            s.setReuseAddress(true);
+            s.bind(new InetSocketAddress(preferredPort));
+        } catch (IOException busy) {
+            s.close();
+            s = new ServerSocket(0);
+        }
+        socket = s;
+    }
 
     abstract String page();
     /** Handles a POST body of the given length and writes the reply. */

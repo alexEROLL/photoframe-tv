@@ -21,6 +21,8 @@ abstract class QrActivity extends Activity {
     LinearLayout root;
     TextView info, status;
     ImageView code;
+    Library library;
+    Library.Group group;
     private Button start;
 
     abstract String title();
@@ -28,9 +30,11 @@ abstract class QrActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        library = new Library(this);
+        group = library.find(getIntent().getStringExtra("group"));
         root = Ui.column(this);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
-        TextView title = Ui.text(this, title(), 28, Color.WHITE);
+        TextView title = Ui.text(this, title() + (group == null ? "" : " → " + group.name), 28, Color.WHITE);
         title.setGravity(Gravity.CENTER);
         root.addView(title);
         info = Ui.text(this, "", 17, 0xFFB8C2CF);
